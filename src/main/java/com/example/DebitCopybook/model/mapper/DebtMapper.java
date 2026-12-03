@@ -90,6 +90,19 @@ public class DebtMapper {
                 .build();
     }
 
+//    public void updateEntityFromRequestDto(DebtRequestDto requestDto, DebtEntity entity) {
+//        if (requestDto == null || entity == null) {
+//            return;
+//        }
+//        if (requestDto.getDebtorName() != null) entity.setDebtorName(requestDto.getDebtorName());
+//        if (requestDto.getDescription() != null) entity.setDescription(requestDto.getDescription());
+//        if (requestDto.getDebtAmount() != null) entity.setDebtAmount(requestDto.getDebtAmount());
+//        if (requestDto.getDueYear() != null) entity.setDueYear(requestDto.getDueYear());
+//        if (requestDto.getDueMonth() != null) entity.setDueMonth(requestDto.getDueMonth());
+//        if (requestDto.getIsFlexibleDueDate() != null) entity.setIsFlexibleDueDate(requestDto.getIsFlexibleDueDate());
+//        if (requestDto.getNotes() != null) entity.setNotes(requestDto.getNotes());
+//    }
+
     public void updateEntityFromRequestDto(DebtRequestDto requestDto, DebtEntity entity) {
         if (requestDto == null || entity == null) {
             return;
@@ -97,9 +110,26 @@ public class DebtMapper {
         if (requestDto.getDebtorName() != null) entity.setDebtorName(requestDto.getDebtorName());
         if (requestDto.getDescription() != null) entity.setDescription(requestDto.getDescription());
         if (requestDto.getDebtAmount() != null) entity.setDebtAmount(requestDto.getDebtAmount());
-        if (requestDto.getDueYear() != null) entity.setDueYear(requestDto.getDueYear());
-        if (requestDto.getDueMonth() != null) entity.setDueMonth(requestDto.getDueMonth());
-        if (requestDto.getIsFlexibleDueDate() != null) entity.setIsFlexibleDueDate(requestDto.getIsFlexibleDueDate());
-        if (requestDto.getNotes() != null) entity.setNotes(requestDto.getNotes());
+
+        if (requestDto.getIsFlexibleDueDate() != null) {
+            entity.setIsFlexibleDueDate(requestDto.getIsFlexibleDueDate());
+        }
+
+        // "Müddətsiz" seçilibsə köhnə il/ay təmizlənir.
+        // Əks halda indiki davranış: yalnız gələn dəyər yazılır.
+        if (Boolean.TRUE.equals(requestDto.getIsFlexibleDueDate())) {
+            entity.setDueYear(null);
+            entity.setDueMonth(null);
+        } else {
+            if (requestDto.getDueYear() != null) entity.setDueYear(requestDto.getDueYear());
+            if (requestDto.getDueMonth() != null) entity.setDueMonth(requestDto.getDueMonth());
+        }
+
+        // notes: null = toxunma (köhnə tətbiq versiyaları qorunur)
+        //        ""   = qeydi sil (bazaya null yazılır)
+        if (requestDto.getNotes() != null) {
+            entity.setNotes(requestDto.getNotes().trim().isEmpty() ? null : requestDto.getNotes());
+        }
     }
+
 }
