@@ -77,4 +77,15 @@ public interface DebtRepository extends JpaRepository<DebtEntity, Long> {
                                                        @Param("from") LocalDateTime from,
                                                        @Param("to") LocalDateTime to);
 
+
+
+
+    @Query("SELECT d FROM DebtEntity d WHERE d.user.id = :userId AND (d.status = com.example.DebitCopybook.model.enums.DebtStatus.SIMPLE OR d.status IS NULL OR d.status = com.example.DebitCopybook.model.enums.DebtStatus.PAID)")
+    List<DebtEntity> findPersonalDebtsIncludePaid(@Param("userId") Long userId);
+
+    @Query("SELECT d FROM DebtEntity d WHERE d.user.id = :userId AND LOWER(d.debtorName) LIKE LOWER(CONCAT('%', :name, '%')) AND (d.status = com.example.DebitCopybook.model.enums.DebtStatus.SIMPLE OR d.status IS NULL OR d.status = com.example.DebitCopybook.model.enums.DebtStatus.PAID)")
+    List<DebtEntity> searchPersonalDebtsByNameIncludePaid(@Param("userId") Long userId, @Param("name") String name);
+
+    @Query("SELECT COUNT(d) FROM DebtEntity d WHERE d.user.id = :userId AND LOWER(d.debtorName) = LOWER(:name) AND d.status = com.example.DebitCopybook.model.enums.DebtStatus.PAID")
+    long countPaidDebtsByName(@Param("userId") Long userId, @Param("name") String name);
 }
