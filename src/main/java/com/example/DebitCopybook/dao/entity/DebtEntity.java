@@ -44,6 +44,9 @@ public class DebtEntity {
     @Column(name = "request_expiry_time", nullable = true)
     private LocalDateTime requestExpiryTime;
 
+    @Column(name = "paid_at", nullable = true)
+    private LocalDateTime paidAt;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
     private UserEntity user;

@@ -53,6 +53,23 @@ public class DebtService {
 // Render serveri adətən UTC-dir. Serverin zonası fərqlidirsə bunu dəyiş.
     private static final ZoneId DB_ZONE = ZoneOffset.UTC;
 
+//    private LegacyDebtResponseDto mapToLegacy(DebtEntity entity) {
+//        if (entity == null) return null;
+//        return LegacyDebtResponseDto.builder()
+//                .id(entity.getId())
+//                .debtorName(entity.getDebtorName())
+//                .description(entity.getDescription())
+//                .debtAmount(entity.getDebtAmount())
+//                .createdAt(entity.getCreatedAt().toString())
+//                .dueYear(entity.getDueYear())
+//                .dueMonth(entity.getDueMonth())
+//                .isFlexibleDueDate(entity.getIsFlexibleDueDate())
+//                .notes(entity.getNotes())
+//                .userId(entity.getUser().getId())
+//                .build();
+//    }
+
+
     private LegacyDebtResponseDto mapToLegacy(DebtEntity entity) {
         if (entity == null) return null;
         return LegacyDebtResponseDto.builder()
@@ -66,6 +83,8 @@ public class DebtService {
                 .isFlexibleDueDate(entity.getIsFlexibleDueDate())
                 .notes(entity.getNotes())
                 .userId(entity.getUser().getId())
+                .status(entity.getStatus() != null ? entity.getStatus().name() : "SIMPLE")
+                .paidAt(entity.getPaidAt() != null ? entity.getPaidAt().toString() : null)
                 .build();
     }
 
@@ -81,21 +100,66 @@ public class DebtService {
         return ((UserEntity) authentication.getPrincipal()).getId();
     }
 
+//    @Transactional
+//    public LegacyDebtResponseDto createDebt(DebtRequestDto requestDto) {
+//        Long userId = getCurrentUserId();
+//        UserEntity currentUser = userRepository.findById(userId)
+//                .orElseThrow(() -> new DebtNotFoundException("İstifadəçi tapılmadı ID: " + userId));
+//
+//        boolean hasSub = subscriptionService.hasActiveSubscription(userId); // respondentId və ya currentUser.getId()
+//        int debtLimit = (currentUser.isAdmin() || hasSub) ? 100 : 3;
+//
+//      //  int debtLimit = currentUser.isAdmin() ? 100 : 15;
+//        long currentDebtCount = debtRepository.countByUserId(userId);
+//        if (currentDebtCount >= debtLimit) {
+//            throw new IllegalStateException("Siz artıq  borc limitinə çatmısınız. \n Daha çox borc əlavə etmək üçün \n Premium sözünü görürsüzsə premiuma keçin \n ayda cəmi 1 manat\n əgər premium sözü yoxdursa\n PLAY MARKET-Ə DAXİL OLUB  TƏTBİQİ YENİLƏYİN");
+//        }
+//        String trimmedName = requestDto.getDebtorName().trim();
+//        Optional<DebtEntity> existingDebt = debtRepository.findPersonalDebtByName(userId, trimmedName);
+//        if (existingDebt.isPresent()) {
+//            throw new IllegalArgumentException("'" + trimmedName + "' adlı borcalan artıq bu siyahıda mövcuddur...");
+//        }
+//
+//        if (requestDto.getDebtAmount().compareTo(BigDecimal.ZERO) <= 0) {
+//            throw new IllegalArgumentException("Borc məbləği 0 manatdan çox olmalıdır.");
+//        }
+//
+//        requestDto.setDebtorName(trimmedName);
+//
+//        DebtEntity debtEntity = debtMapper.mapRequestDtoToEntity(requestDto);
+//        debtEntity.setUser(currentUser);
+//        DebtEntity savedEntity = debtRepository.save(debtEntity);
+//
+//        DebtHistoryEntity historyEntry = DebtHistoryEntity.builder()
+//                .debt(savedEntity).eventType(HistoryEventType.CREATED).description("Borc yaradıldı.")
+//                .amount(savedEntity.getDebtAmount()).eventDate(LocalDateTime.now(ZoneOffset.ofHours(4)))
+//                .build();
+//        debtHistoryRepository.save(historyEntry);
+//
+//        return mapToLegacy(savedEntity);
+//    }
+
+
     @Transactional
     public LegacyDebtResponseDto createDebt(DebtRequestDto requestDto) {
         Long userId = getCurrentUserId();
         UserEntity currentUser = userRepository.findById(userId)
                 .orElseThrow(() -> new DebtNotFoundException("İstifadəçi tapılmadı ID: " + userId));
 
-        boolean hasSub = subscriptionService.hasActiveSubscription(userId); // respondentId və ya currentUser.getId()
+        String trimmedName = requestDto.getDebtorName().trim();
+
+        if (debtRepository.countPaidDebtsByName(userId, trimmedName) > 0) {
+            throw new IllegalArgumentException("'" + trimmedName + "' adlı ödənilmiş kart var. Siyahıda həmin kartı açıb məbləği artırın. Bu mesajı görürsünüzsə, tətbiqi Play Marketdən yeniləyin.");
+        }
+
+        boolean hasSub = subscriptionService.hasActiveSubscription(userId);
         int debtLimit = (currentUser.isAdmin() || hasSub) ? 100 : 3;
 
-      //  int debtLimit = currentUser.isAdmin() ? 100 : 15;
         long currentDebtCount = debtRepository.countByUserId(userId);
         if (currentDebtCount >= debtLimit) {
             throw new IllegalStateException("Siz artıq  borc limitinə çatmısınız. \n Daha çox borc əlavə etmək üçün \n Premium sözünü görürsüzsə premiuma keçin \n ayda cəmi 1 manat\n əgər premium sözü yoxdursa\n PLAY MARKET-Ə DAXİL OLUB  TƏTBİQİ YENİLƏYİN");
         }
-        String trimmedName = requestDto.getDebtorName().trim();
+
         Optional<DebtEntity> existingDebt = debtRepository.findPersonalDebtByName(userId, trimmedName);
         if (existingDebt.isPresent()) {
             throw new IllegalArgumentException("'" + trimmedName + "' adlı borcalan artıq bu siyahıda mövcuddur...");
@@ -119,12 +183,24 @@ public class DebtService {
 
         return mapToLegacy(savedEntity);
     }
-    public List<LegacyDebtResponseDto> getAllDebts() {
+
+
+
+//    public List<LegacyDebtResponseDto> getAllDebts() {
+//        Long userId = getCurrentUserId();
+//
+//
+//        List<DebtEntity> debtEntities = debtRepository.findPersonalDebtsIncludeNull(userId, DebtStatus.SIMPLE);
+//
+//        return mapListToLegacy(debtEntities);
+//    }
+
+
+    public List<LegacyDebtResponseDto> getAllDebts(boolean includePaid) {
         Long userId = getCurrentUserId();
-
-
-        List<DebtEntity> debtEntities = debtRepository.findPersonalDebtsIncludeNull(userId, DebtStatus.SIMPLE);
-
+        List<DebtEntity> debtEntities = includePaid
+                ? debtRepository.findPersonalDebtsIncludePaid(userId)
+                : debtRepository.findPersonalDebtsIncludeNull(userId, DebtStatus.SIMPLE);
         return mapListToLegacy(debtEntities);
     }
 
@@ -137,9 +213,68 @@ public class DebtService {
 
 
 
+//    @Transactional
+//    public LegacyDebtResponseDto makePayment(Long id, BigDecimal paymentAmount) {
+//        // 1. Validasiyalar
+//        if (paymentAmount == null || paymentAmount.compareTo(BigDecimal.ZERO) <= 0) {
+//            throw new IllegalArgumentException("Ödəniş məbləği müsbət olmalıdır.");
+//        }
+//
+//        Long userId = getCurrentUserId();
+//
+//        DebtEntity existingEntity = debtRepository.findByIdAndUserId(id, userId)
+//                .orElseThrow(() -> new DebtNotFoundException("Borc ID " + id + " ilə tapılmadı..."));
+//
+//        if (existingEntity.getStatus() == DebtStatus.CONFIRMED) {
+//            throw new InvalidRequestException("Qarşılıqlı təsdiqlənmiş borcları bu bölmədən dəyişmək mümkün deyil...");
+//        }
+//
+//        if (paymentAmount.compareTo(existingEntity.getDebtAmount()) > 0) {
+//            throw new IllegalArgumentException("Ödəniş məbləği mövcud borcdan çox ola bilməz.");
+//        }
+//
+//        // 2. Yeni borc məbləğini hesablayırıq
+//        BigDecimal oldDebt = existingEntity.getDebtAmount();
+//        BigDecimal newDebt = oldDebt.subtract(paymentAmount);
+//
+//        // --- TARİXÇƏNİN YAZILMASI (Detallı) ---
+//        DebtHistoryEntity history = new DebtHistoryEntity();
+//        history.setDebt(existingEntity);
+//        history.setEventType(HistoryEventType.PAYMENT); // Event növü: ÖDƏNİŞ
+//        history.setEventDate(LocalDateTime.now(ZoneOffset.ofHours(4))); // Bakı vaxtı
+//
+//        if (newDebt.compareTo(BigDecimal.ZERO) <= 0) {
+//            // Əgər borc tam bağlanırsa
+//            history.setDescription(String.format("Tam ödəniş edildi: %s AZN. Borc tamamilə bağlandı.", paymentAmount));
+//            // Qeyd: Borc silinəndə tarixçə də silinir (aşağıdakı koda əsasən),
+//            // amma logika düzgün olsun deyə bura yazırıq.
+//        } else {
+//            // Əgər qalıq qalırsa
+//            history.setDescription(String.format("Ödəniş edildi: %s AZN. Qalıq borc: %s AZN.", paymentAmount, newDebt));
+//        }
+//
+//        // Tarixçəni yadda saxlayırıq (Silinməzdən əvvəl)
+//        debtHistoryRepository.save(history);
+//
+//
+//        // 3. Borcun Yenilənməsi və ya Silinməsi
+//        if (newDebt.compareTo(BigDecimal.ZERO) <= 0) {
+//            // Borc bitdisə - Silirik (Sənin köhnə məntiqin)
+//            // Diqqət: Bu sətir həmin borca aid bütün tarixçəni silir.
+//            debtHistoryRepository.deleteAll(debtHistoryRepository.findAllByDebtIdOrderByEventDateDesc(id));
+//            debtRepository.delete(existingEntity);
+//            return null;
+//        } else {
+//            // Borc qaldısa - Yeniləyirik
+//            existingEntity.setDebtAmount(newDebt);
+//            DebtEntity updatedEntity = debtRepository.save(existingEntity);
+//            return mapToLegacy(updatedEntity);
+//        }
+//    }
+
+
     @Transactional
-    public LegacyDebtResponseDto makePayment(Long id, BigDecimal paymentAmount) {
-        // 1. Validasiyalar
+    public LegacyDebtResponseDto makePayment(Long id, BigDecimal paymentAmount, boolean keepPaid) {
         if (paymentAmount == null || paymentAmount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Ödəniş məbləği müsbət olmalıdır.");
         }
@@ -153,43 +288,42 @@ public class DebtService {
             throw new InvalidRequestException("Qarşılıqlı təsdiqlənmiş borcları bu bölmədən dəyişmək mümkün deyil...");
         }
 
+        if (existingEntity.getStatus() == DebtStatus.PAID) {
+            throw new IllegalArgumentException("Bu borc artıq tam ödənilib.");
+        }
+
         if (paymentAmount.compareTo(existingEntity.getDebtAmount()) > 0) {
             throw new IllegalArgumentException("Ödəniş məbləği mövcud borcdan çox ola bilməz.");
         }
 
-        // 2. Yeni borc məbləğini hesablayırıq
         BigDecimal oldDebt = existingEntity.getDebtAmount();
         BigDecimal newDebt = oldDebt.subtract(paymentAmount);
 
-        // --- TARİXÇƏNİN YAZILMASI (Detallı) ---
         DebtHistoryEntity history = new DebtHistoryEntity();
         history.setDebt(existingEntity);
-        history.setEventType(HistoryEventType.PAYMENT); // Event növü: ÖDƏNİŞ
-        history.setEventDate(LocalDateTime.now(ZoneOffset.ofHours(4))); // Bakı vaxtı
+        history.setEventType(HistoryEventType.PAYMENT);
+        history.setEventDate(LocalDateTime.now(ZoneOffset.ofHours(4)));
 
         if (newDebt.compareTo(BigDecimal.ZERO) <= 0) {
-            // Əgər borc tam bağlanırsa
             history.setDescription(String.format("Tam ödəniş edildi: %s AZN. Borc tamamilə bağlandı.", paymentAmount));
-            // Qeyd: Borc silinəndə tarixçə də silinir (aşağıdakı koda əsasən),
-            // amma logika düzgün olsun deyə bura yazırıq.
         } else {
-            // Əgər qalıq qalırsa
             history.setDescription(String.format("Ödəniş edildi: %s AZN. Qalıq borc: %s AZN.", paymentAmount, newDebt));
         }
-
-        // Tarixçəni yadda saxlayırıq (Silinməzdən əvvəl)
         debtHistoryRepository.save(history);
 
-
-        // 3. Borcun Yenilənməsi və ya Silinməsi
         if (newDebt.compareTo(BigDecimal.ZERO) <= 0) {
-            // Borc bitdisə - Silirik (Sənin köhnə məntiqin)
-            // Diqqət: Bu sətir həmin borca aid bütün tarixçəni silir.
+            if (keepPaid) {
+                // Yeni tətbiq: kart və tarixçə qalır, status PAID olur
+                existingEntity.setDebtAmount(BigDecimal.ZERO);
+                existingEntity.setStatus(DebtStatus.PAID);
+                existingEntity.setPaidAt(LocalDateTime.now(ZoneOffset.ofHours(4)));
+                return mapToLegacy(debtRepository.save(existingEntity));
+            }
+            // Köhnə tətbiq: əvvəlki kimi silinir
             debtHistoryRepository.deleteAll(debtHistoryRepository.findAllByDebtIdOrderByEventDateDesc(id));
             debtRepository.delete(existingEntity);
             return null;
         } else {
-            // Borc qaldısa - Yeniləyirik
             existingEntity.setDebtAmount(newDebt);
             DebtEntity updatedEntity = debtRepository.save(existingEntity);
             return mapToLegacy(updatedEntity);
@@ -220,10 +354,18 @@ public class DebtService {
         return mapListToLegacy(debtEntities);
     }
 
-    public List<LegacyDebtResponseDto> searchDebtsByDebtorName(String debtorName) {
+//    public List<LegacyDebtResponseDto> searchDebtsByDebtorName(String debtorName) {
+//        Long userId = getCurrentUserId();
+//        // DƏYİŞDİ: searchPersonalDebtsByName çağırırıq
+//        List<DebtEntity> debtEntities = debtRepository.searchPersonalDebtsByName(userId, debtorName);
+//        return mapListToLegacy(debtEntities);
+//    }
+
+    public List<LegacyDebtResponseDto> searchDebtsByDebtorName(String debtorName, boolean includePaid) {
         Long userId = getCurrentUserId();
-        // DƏYİŞDİ: searchPersonalDebtsByName çağırırıq
-        List<DebtEntity> debtEntities = debtRepository.searchPersonalDebtsByName(userId, debtorName);
+        List<DebtEntity> debtEntities = includePaid
+                ? debtRepository.searchPersonalDebtsByNameIncludePaid(userId, debtorName)
+                : debtRepository.searchPersonalDebtsByName(userId, debtorName);
         return mapListToLegacy(debtEntities);
     }
 
@@ -240,6 +382,9 @@ public class DebtService {
         // 2. Qarşılıqlı (Təsdiqlənmiş) borcların buradan dəyişdirilməsinin qarşısını alırıq (Bura toxunmuruq)
         if (existingEntity.getStatus() == DebtStatus.CONFIRMED) {
             throw new InvalidRequestException("Qarşılıqlı təsdiqlənmiş borcları bu bölmədən dəyişmək mümkün deyil...");
+        }
+        if (existingEntity.getStatus() == DebtStatus.PAID) {
+            throw new IllegalArgumentException("Ödənilmiş borcu redaktə etmək olmaz. Əvvəlcə məbləği artırın.");
         }
 
         // --- DƏYİŞİKLİKLƏRİ İZLƏMƏK ÜÇÜN KÖHNƏ DƏYƏRLƏRİ YADDA SAXLAYIRIQ ---
@@ -332,9 +477,46 @@ public class DebtService {
 
 
 
+//    @Transactional
+//    public LegacyDebtResponseDto increaseDebt(Long id, BigDecimal amountToAdd) {
+//        // 1. Validasiyalar
+//        if (amountToAdd == null || amountToAdd.compareTo(BigDecimal.ZERO) <= 0) {
+//            throw new IllegalArgumentException("Əlavə olunacaq məbləğ müsbət olmalıdır.");
+//        }
+//
+//        Long userId = getCurrentUserId();
+//
+//        DebtEntity existingEntity = debtRepository.findByIdAndUserId(id, userId)
+//                .orElseThrow(() -> new DebtNotFoundException("Borc ID " + id + " ilə tapılmadı..."));
+//
+//        // Qarşılıqlı borcları bloklayır
+//        if (existingEntity.getStatus() == DebtStatus.CONFIRMED) {
+//            throw new InvalidRequestException("Qarşılıqlı təsdiqlənmiş borcları bu bölmədən dəyişmək mümkün deyil...");
+//        }
+//
+//        // 2. Hesablama
+//        BigDecimal oldAmount = existingEntity.getDebtAmount();
+//        BigDecimal newDebtAmount = oldAmount.add(amountToAdd);
+//
+//        // --- TARİXÇƏNİN YAZILMASI (Detallı) ---
+//        DebtHistoryEntity history = new DebtHistoryEntity();
+//        history.setDebt(existingEntity);
+//        history.setEventType(HistoryEventType.UPDATED); // Status: YENİLƏNDİ
+//        // Mətni formalaşdırırıq: "Məbləğ 10.00 AZN artırıldı. Yeni borc: 30.00 AZN."
+//        history.setDescription(String.format("Məbləğ %s AZN artırıldı. Yeni borc: %s AZN.", amountToAdd, newDebtAmount));
+//        history.setEventDate(LocalDateTime.now(ZoneOffset.ofHours(4))); // Bakı vaxtı
+//        debtHistoryRepository.save(history);
+//
+//
+//        // 3. Yadda saxlama
+//        existingEntity.setDebtAmount(newDebtAmount);
+//        DebtEntity updatedEntity = debtRepository.save(existingEntity);
+//
+//        return mapToLegacy(updatedEntity);
+//    }
+
     @Transactional
     public LegacyDebtResponseDto increaseDebt(Long id, BigDecimal amountToAdd) {
-        // 1. Validasiyalar
         if (amountToAdd == null || amountToAdd.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Əlavə olunacaq məbləğ müsbət olmalıdır.");
         }
@@ -344,26 +526,30 @@ public class DebtService {
         DebtEntity existingEntity = debtRepository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new DebtNotFoundException("Borc ID " + id + " ilə tapılmadı..."));
 
-        // Qarşılıqlı borcları bloklayır
         if (existingEntity.getStatus() == DebtStatus.CONFIRMED) {
             throw new InvalidRequestException("Qarşılıqlı təsdiqlənmiş borcları bu bölmədən dəyişmək mümkün deyil...");
         }
 
-        // 2. Hesablama
+        boolean wasPaid = existingEntity.getStatus() == DebtStatus.PAID;
+
         BigDecimal oldAmount = existingEntity.getDebtAmount();
         BigDecimal newDebtAmount = oldAmount.add(amountToAdd);
 
-        // --- TARİXÇƏNİN YAZILMASI (Detallı) ---
         DebtHistoryEntity history = new DebtHistoryEntity();
         history.setDebt(existingEntity);
-        history.setEventType(HistoryEventType.UPDATED); // Status: YENİLƏNDİ
-        // Mətni formalaşdırırıq: "Məbləğ 10.00 AZN artırıldı. Yeni borc: 30.00 AZN."
-        history.setDescription(String.format("Məbləğ %s AZN artırıldı. Yeni borc: %s AZN.", amountToAdd, newDebtAmount));
-        history.setEventDate(LocalDateTime.now(ZoneOffset.ofHours(4))); // Bakı vaxtı
+        history.setEventType(HistoryEventType.UPDATED);
+        if (wasPaid) {
+            history.setDescription(String.format("Borc yenidən açıldı. Məbləğ %s AZN əlavə edildi. Yeni borc: %s AZN.", amountToAdd, newDebtAmount));
+        } else {
+            history.setDescription(String.format("Məbləğ %s AZN artırıldı. Yeni borc: %s AZN.", amountToAdd, newDebtAmount));
+        }
+        history.setEventDate(LocalDateTime.now(ZoneOffset.ofHours(4)));
         debtHistoryRepository.save(history);
 
-
-        // 3. Yadda saxlama
+        if (wasPaid) {
+            existingEntity.setStatus(DebtStatus.SIMPLE);
+            existingEntity.setPaidAt(null);
+        }
         existingEntity.setDebtAmount(newDebtAmount);
         DebtEntity updatedEntity = debtRepository.save(existingEntity);
 
