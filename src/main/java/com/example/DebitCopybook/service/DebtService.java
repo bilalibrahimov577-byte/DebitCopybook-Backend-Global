@@ -361,11 +361,20 @@ public class DebtService {
 //        return mapListToLegacy(debtEntities);
 //    }
 
+//    public List<LegacyDebtResponseDto> searchDebtsByDebtorName(String debtorName, boolean includePaid) {
+//        Long userId = getCurrentUserId();
+//        List<DebtEntity> debtEntities = includePaid
+//                ? debtRepository.searchPersonalDebtsByNameIncludePaid(userId, debtorName)
+//                : debtRepository.searchPersonalDebtsByName(userId, debtorName);
+//        return mapListToLegacy(debtEntities);
+//    }
+
     public List<LegacyDebtResponseDto> searchDebtsByDebtorName(String debtorName, boolean includePaid) {
         Long userId = getCurrentUserId();
+        String name = debtorName == null ? "" : debtorName.trim();
         List<DebtEntity> debtEntities = includePaid
-                ? debtRepository.searchPersonalDebtsByNameIncludePaid(userId, debtorName)
-                : debtRepository.searchPersonalDebtsByName(userId, debtorName);
+                ? debtRepository.searchPersonalDebtsByNameIncludePaid(userId, name)
+                : debtRepository.searchPersonalDebtsByName(userId, name);
         return mapListToLegacy(debtEntities);
     }
 
