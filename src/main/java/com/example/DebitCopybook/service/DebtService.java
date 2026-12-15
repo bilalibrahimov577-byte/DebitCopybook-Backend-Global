@@ -485,45 +485,6 @@ public class DebtService {
     }
 
 
-
-//    @Transactional
-//    public LegacyDebtResponseDto increaseDebt(Long id, BigDecimal amountToAdd) {
-//        // 1. Validasiyalar
-//        if (amountToAdd == null || amountToAdd.compareTo(BigDecimal.ZERO) <= 0) {
-//            throw new IllegalArgumentException("Əlavə olunacaq məbləğ müsbət olmalıdır.");
-//        }
-//
-//        Long userId = getCurrentUserId();
-//
-//        DebtEntity existingEntity = debtRepository.findByIdAndUserId(id, userId)
-//                .orElseThrow(() -> new DebtNotFoundException("Borc ID " + id + " ilə tapılmadı..."));
-//
-//        // Qarşılıqlı borcları bloklayır
-//        if (existingEntity.getStatus() == DebtStatus.CONFIRMED) {
-//            throw new InvalidRequestException("Qarşılıqlı təsdiqlənmiş borcları bu bölmədən dəyişmək mümkün deyil...");
-//        }
-//
-//        // 2. Hesablama
-//        BigDecimal oldAmount = existingEntity.getDebtAmount();
-//        BigDecimal newDebtAmount = oldAmount.add(amountToAdd);
-//
-//        // --- TARİXÇƏNİN YAZILMASI (Detallı) ---
-//        DebtHistoryEntity history = new DebtHistoryEntity();
-//        history.setDebt(existingEntity);
-//        history.setEventType(HistoryEventType.UPDATED); // Status: YENİLƏNDİ
-//        // Mətni formalaşdırırıq: "Məbləğ 10.00 AZN artırıldı. Yeni borc: 30.00 AZN."
-//        history.setDescription(String.format("Məbləğ %s AZN artırıldı. Yeni borc: %s AZN.", amountToAdd, newDebtAmount));
-//        history.setEventDate(LocalDateTime.now(ZoneOffset.ofHours(4))); // Bakı vaxtı
-//        debtHistoryRepository.save(history);
-//
-//
-//        // 3. Yadda saxlama
-//        existingEntity.setDebtAmount(newDebtAmount);
-//        DebtEntity updatedEntity = debtRepository.save(existingEntity);
-//
-//        return mapToLegacy(updatedEntity);
-//    }
-
     @Transactional
     public LegacyDebtResponseDto increaseDebt(Long id, BigDecimal amountToAdd) {
         if (amountToAdd == null || amountToAdd.compareTo(BigDecimal.ZERO) <= 0) {
