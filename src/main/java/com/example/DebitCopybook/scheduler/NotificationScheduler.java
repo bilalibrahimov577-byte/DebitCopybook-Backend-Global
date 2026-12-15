@@ -39,7 +39,7 @@ public class NotificationScheduler {
     private boolean adminOnly;
 
    // @Scheduled(cron = "${notifications.cron:0 0 10 * * *}", zone = "Asia/Baku")
-   @Scheduled(cron = "${notifications.cron:0 22 13 * * *}", zone = "Asia/Baku")
+   @Scheduled(cron = "${notifications.cron:0 35 13 * * *}", zone = "Asia/Baku")
     public void daily() {
         if (!enabled) return;
         LocalDate today = LocalDate.now(BAKU_ZONE);
