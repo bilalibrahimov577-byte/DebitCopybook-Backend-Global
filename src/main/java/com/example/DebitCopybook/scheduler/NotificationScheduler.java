@@ -39,11 +39,13 @@ public class NotificationScheduler {
     private boolean adminOnly;
 
    // @Scheduled(cron = "${notifications.cron:0 0 10 * * *}", zone = "Asia/Baku")
-   @Scheduled(cron = "${notifications.cron:0 35 13 * * *}", zone = "Asia/Baku")
+   @Scheduled(cron = "${notifications.cron:0 55 13 * * *}", zone = "Asia/Baku")
     public void daily() {
         if (!enabled) return;
         LocalDate today = LocalDate.now(BAKU_ZONE);
         outboxRepository.deleteByCreatedAtBefore(today.minusDays(30).atStartOfDay());
+
+       tokenRepository.deleteByUpdatedAtBefore(today.minusDays(90).atStartOfDay());
 
         List<Long> userIds = tokenRepository.findAll().stream()
                 .map(DeviceTokenEntity::getUserId).distinct().toList();
