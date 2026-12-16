@@ -26,6 +26,7 @@ public class ReminderService {
 
     private static final Set<Integer> MONTH_DAYS = Set.of(1, 6, 11, 16, 21, 26);
 
+    private static final int FLEXIBLE_AFTER_MONTHS = 6;
     private final DebtRepository debtRepository;
     private final RecurringDebtRepository recurringDebtRepository;
 
@@ -43,16 +44,49 @@ public class ReminderService {
         return lines;
     }
 
+//    private void addPersonal(List<String> lines, DebtEntity d, LocalDate today) {
+//        if (Boolean.TRUE.equals(d.getIsFlexibleDueDate())
+//                || d.getDueYear() == null || d.getDueMonth() == null
+//                || d.getDueMonth() < 1 || d.getDueMonth() > 12
+//                || d.getDebtAmount() == null || d.getDebtAmount().signum() <= 0
+//                || !MONTH_DAYS.contains(today.getDayOfMonth())) {
+//            return;
+//        }
+//        boolean mine = MY_DEBT_DESCRIPTION.equals(d.getDescription());
+//        if (!mine && !DEBT_TO_ME_DESCRIPTION.equals(d.getDescription())) {
+//            return;
+//        }
+//
+//        long monthsLate = ChronoUnit.MONTHS.between(
+//                YearMonth.of(d.getDueYear(), d.getDueMonth()), YearMonth.from(today));
+//        String prefix = shortName(d.getDebtorName()) + ": " + money(d.getDebtAmount());
+//
+//        if (monthsLate == 0) {
+//            lines.add(prefix + (mine ? " borcu bu ay ödəməlisiniz" : " borcun qaytarılma ayıdır"));
+//        } else if (monthsLate == 1 || monthsLate == 2) {
+//            lines.add(prefix + (mine ? " ödənişiniz gecikir" : " ödənişi gecikdirir"));
+//        }
+//    }
+
     private void addPersonal(List<String> lines, DebtEntity d, LocalDate today) {
-        if (Boolean.TRUE.equals(d.getIsFlexibleDueDate())
-                || d.getDueYear() == null || d.getDueMonth() == null
-                || d.getDueMonth() < 1 || d.getDueMonth() > 12
-                || d.getDebtAmount() == null || d.getDebtAmount().signum() <= 0
-                || !MONTH_DAYS.contains(today.getDayOfMonth())) {
+        if (d.getDebtAmount() == null || d.getDebtAmount().signum() <= 0) {
             return;
         }
         boolean mine = MY_DEBT_DESCRIPTION.equals(d.getDescription());
         if (!mine && !DEBT_TO_ME_DESCRIPTION.equals(d.getDescription())) {
+            return;
+        }
+
+      //  if (Boolean.TRUE.equals(d.getIsFlexibleDueDate())) {
+        if (Boolean.TRUE.equals(d.getIsFlexibleDueDate())
+                || d.getDueYear() == null || d.getDueMonth() == null) {
+            addFlexible(lines, d, today, mine);
+            return;
+        }
+
+        if (d.getDueYear() == null || d.getDueMonth() == null
+                || d.getDueMonth() < 1 || d.getDueMonth() > 12
+                || !MONTH_DAYS.contains(today.getDayOfMonth())) {
             return;
         }
 
@@ -66,6 +100,32 @@ public class ReminderService {
             lines.add(prefix + (mine ? " ödənişiniz gecikir" : " ödənişi gecikdirir"));
         }
     }
+
+    private void addFlexible(List<String> lines, DebtEntity d, LocalDate today, boolean mine) {
+        if (d.getCreatedAt() == null) {
+            return;
+        }
+        LocalDate created = d.getCreatedAt().toLocalDate();
+
+        // Borcun yaradıldığı günün tarixində (qısa aylarda ayın son günü)
+        int day = Math.min(created.getDayOfMonth(), today.lengthOfMonth());
+        if (today.getDayOfMonth() != day) {
+            return;
+        }
+
+        long months = ChronoUnit.MONTHS.between(YearMonth.from(created), YearMonth.from(today));
+        if (months < FLEXIBLE_AFTER_MONTHS) {
+            return;
+        }
+
+        String prefix = shortName(d.getDebtorName()) + ": " + money(d.getDebtAmount());
+        lines.add(prefix + (mine
+                ? " borcunuz " + months + " aydır ödənilməyib"
+                : " borc " + months + " aydır qaytarılmır"));
+    }
+
+
+
 
     private void addRecurring(List<String> lines, RecurringDebtEntity r, LocalDate today) {
         boolean mine = MY_DEBT_DESCRIPTION.equals(r.getDirection());
