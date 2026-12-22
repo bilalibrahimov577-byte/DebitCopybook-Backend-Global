@@ -18,4 +18,7 @@ public class LegacyDebtResponseDto {
     private boolean isFlexibleDueDate;
     private String notes;
     private Long userId;
+
+    private String status;
+    private String paidAt;
 }
